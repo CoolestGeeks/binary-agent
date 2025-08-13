@@ -23,6 +23,11 @@ const GenerateSpeechOutputSchema = z.object({
     .describe(
       "The generated audio as a data URI. Expected format: 'data:audio/wav;base64,<encoded_data>'."
     ),
+  timings: z.array(z.object({
+    word: z.string(),
+    startTime: z.number(),
+    endTime: z.number(),
+  })).describe('Word-level timestamps for the generated audio.'),
 });
 export type GenerateSpeechOutput = z.infer<typeof GenerateSpeechOutputSchema>;
 
@@ -64,11 +69,12 @@ const generateSpeechFlow = ai.defineFlow(
     outputSchema: GenerateSpeechOutputSchema,
   },
   async ({text}) => {
-    const {media} = await ai.generate({
+    const {media, augmented} = await ai.generate({
       model: 'googleai/gemini-2.5-flash-preview-tts',
       config: {
-        responseModalities: ['AUDIO'],
+        responseModalities: ['AUDIO', 'AUGMENTED_RESPONSE'],
         speechConfig: {
+          enableTimepoints: true,
           voiceConfig: {
             prebuiltVoiceConfig: {voiceName: 'Algenib'},
           },
@@ -85,6 +91,12 @@ const generateSpeechFlow = ai.defineFlow(
     );
     const audioDataUri = 'data:audio/wav;base64,' + (await toWav(audioBuffer));
 
-    return {audioDataUri};
+    const timings = augmented?.timing?.words.map(w => ({
+        word: w.word,
+        startTime: w.startTime,
+        endTime: w.endTime,
+    })) || [];
+    
+    return {audioDataUri, timings};
   }
 );

@@ -3,11 +3,14 @@
 import React, { useRef, useEffect, useCallback, memo } from 'react';
 import { cn } from '@/lib/utils';
 import { symbolShapes } from './binary-art-shapes';
+import type { GenerateSpeechOutput } from '@/ai/flows/generate-speech';
 
 type BinaryArtProps = {
   className?: string;
   symbol?: string | null;
   onAnimationComplete: () => void;
+  audioRef: React.RefObject<HTMLAudioElement>;
+  wordTimings: GenerateSpeechOutput['timings'];
 };
 
 const RAIN_COUNT = 150;
@@ -26,9 +29,10 @@ interface Particle {
   char: '0' | '1';
   size: number;
   alpha: number;
+  pulse: number;
 }
 
-const BinaryArt: React.FC<BinaryArtProps> = ({ className, symbol, onAnimationComplete }) => {
+const BinaryArt: React.FC<BinaryArtProps> = ({ className, symbol, onAnimationComplete, audioRef, wordTimings }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const particlesRef = useRef<Particle[]>([]);
   const animationFrameIdRef = useRef<number>();
@@ -40,6 +44,7 @@ const BinaryArt: React.FC<BinaryArtProps> = ({ className, symbol, onAnimationCom
     rightArmAngle: 0,
     waving: false,
     nextBlink: 0,
+    talking: false,
   });
 
   const getShapePoints = useCallback((shape: number[][], canvasWidth: number, canvasHeight: number) => {
@@ -115,7 +120,7 @@ const BinaryArt: React.FC<BinaryArtProps> = ({ className, symbol, onAnimationCom
     });
 
   }, [getShapePoints]);
-
+  
   const animate = useCallback(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -129,7 +134,7 @@ const BinaryArt: React.FC<BinaryArtProps> = ({ className, symbol, onAnimationCom
     agentState.idlePhase += 0.02;
 
     // Blinking logic
-    if (animationStateRef.current === 'agent' && now > agentState.nextBlink) {
+    if (animationStateRef.current === 'agent' && !agentState.talking && now > agentState.nextBlink) {
         agentState.eyeOpen = 0;
         setTimeout(() => {
             agentState.eyeOpen = 1;
@@ -138,7 +143,7 @@ const BinaryArt: React.FC<BinaryArtProps> = ({ className, symbol, onAnimationCom
     }
     
     if (animationStateRef.current === 'agent') {
-        const bob = Math.sin(agentState.idlePhase) * 5;
+        const bob = agentState.talking ? 0 : Math.sin(agentState.idlePhase) * 5;
         const agentPoints = getShapePoints(symbolShapes.agent, canvas.width, canvas.height);
         
         let agentPointIndex = 0;
@@ -168,8 +173,13 @@ const BinaryArt: React.FC<BinaryArtProps> = ({ className, symbol, onAnimationCom
       p.x += p.vx;
       p.y += p.vy;
       
-      ctx.fillStyle = `rgba(255, 255, 255, ${p.alpha})`;
-      ctx.font = `${p.size}px "Source Code Pro"`;
+      if (p.pulse > 0) {
+        p.pulse -= 0.05;
+      }
+      const alpha = p.alpha + p.pulse * 0.5;
+      
+      ctx.fillStyle = `rgba(255, 255, 255, ${Math.min(1, alpha)})`;
+      ctx.font = `${p.size + p.pulse * 4}px "Source Code Pro"`;
       ctx.fillText(p.char, p.x, p.y);
     });
 
@@ -253,6 +263,7 @@ const BinaryArt: React.FC<BinaryArtProps> = ({ className, symbol, onAnimationCom
         char: Math.random() > 0.5 ? '1' : '0',
         size: isAgentParticle ? 10 : 8,
         alpha: isAgentParticle ? 0.8 : Math.random() * 0.2 + 0.05,
+        pulse: 0,
       });
     }
 
@@ -302,6 +313,50 @@ const BinaryArt: React.FC<BinaryArtProps> = ({ className, symbol, onAnimationCom
         onAnimationComplete();
     }
   }, [symbol, getShapePoints, resetToAgent, onAnimationComplete, assignTargetsToPoints, waveHello]);
+  
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio || !wordTimings.length) return;
+
+    let currentWordIndex = -1;
+    const agentParticles = particlesRef.current.filter(p => p.alpha > 0.5);
+
+    const onTimeUpdate = () => {
+      const currentTime = audio.currentTime;
+      const wordIndex = wordTimings.findIndex(
+        (w) => currentTime >= w.startTime && currentTime <= w.endTime
+      );
+      
+      if (wordIndex !== -1 && wordIndex !== currentWordIndex) {
+        currentWordIndex = wordIndex;
+        // Pulse a random subset of agent particles
+        const particlesToPulse = Math.floor(agentParticles.length * 0.2);
+        for(let i=0; i < particlesToPulse; i++){
+          const pIndex = Math.floor(Math.random() * agentParticles.length);
+          agentParticles[pIndex].pulse = 1;
+        }
+      }
+    };
+    
+    const onPlay = () => { agentStateRef.current.talking = true; };
+    const onEnded = () => { agentStateRef.current.talking = false; };
+
+    audio.addEventListener('timeupdate', onTimeUpdate);
+    audio.addEventListener('play', onPlay);
+    audio.addEventListener('playing', onPlay);
+    audio.addEventListener('ended', onEnded);
+    audio.addEventListener('pause', onEnded);
+
+    return () => {
+      audio.removeEventListener('timeupdate', onTimeUpdate);
+      audio.removeEventListener('play', onPlay);
+      audio.removeEventListener('playing', onPlay);
+      audio.removeEventListener('ended', onEnded);
+      audio.removeEventListener('pause', onEnded);
+    };
+
+  }, [audioRef, wordTimings]);
+
 
   return <canvas ref={canvasRef} className={cn('w-full h-full absolute top-0 left-0 -z-10', className)} />;
 };
