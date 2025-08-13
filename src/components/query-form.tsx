@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import type { FormEvent } from 'react';
-import { ArrowRight, Loader } from 'lucide-react';
+import { ArrowRight, Loader2 } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
@@ -19,30 +19,31 @@ export function QueryForm({ onSubmit, isLoading }: QueryFormProps) {
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     if (!query.trim()) {
-      toast({
-        title: "Please enter a query.",
-        description: "You need to ask me something so I can respond!",
-        variant: "destructive",
-      })
       return;
     }
     if (isLoading) return;
     onSubmit(query);
+    setQuery('');
   };
 
   return (
-    <form onSubmit={handleSubmit} className="flex w-full max-w-lg items-center space-x-2">
+    <form onSubmit={handleSubmit} className="relative flex w-full max-w-lg items-center">
       <Input
         type="text"
-        placeholder="e.g., What is a neural network?"
+        placeholder="Ask anything..."
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         disabled={isLoading}
-        className="flex-1 bg-muted/50 border-primary/20 focus-visible:ring-primary/50 text-base"
+        className="h-12 flex-1 appearance-none rounded-xl border border-white/15 bg-[#070707] px-4 pr-28 text-base text-white placeholder:text-white/40 focus:border-white/30 focus:outline-none focus:ring-0"
       />
-      <Button type="submit" disabled={isLoading} className="w-28">
+      <Button 
+        type="submit" 
+        disabled={isLoading} 
+        className="absolute right-2 h-9 w-20 rounded-lg bg-[#0d0d0d] text-white border border-white/25 hover:bg-white/5 active:bg-white/10"
+        aria-label="Submit"
+      >
         {isLoading ? (
-          <Loader className="animate-spin" />
+          <Loader2 className="animate-spin" />
         ) : (
           <>
             Ask
