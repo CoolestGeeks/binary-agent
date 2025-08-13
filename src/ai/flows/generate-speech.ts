@@ -70,11 +70,11 @@ const generateSpeechFlow = ai.defineFlow(
   },
   async ({text}) => {
     const {media, augmented} = await ai.generate({
-      model: 'googleai/gemini-2.5-flash-preview-tts',
+      model: 'googleai/gemini-2.5-pro-preview-tts',
       config: {
-        responseModalities: ['AUDIO', 'AUGMENTED_RESPONSE'],
+        responseModalities: ['AUDIO', 'TIMED_TEXT'],
         speechConfig: {
-          enableTimepoints: true,
+          enable_timed_text_response: true,
           voiceConfig: {
             prebuiltVoiceConfig: {voiceName: 'Algenib'},
           },
