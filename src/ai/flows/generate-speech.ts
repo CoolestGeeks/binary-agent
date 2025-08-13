@@ -69,12 +69,11 @@ const generateSpeechFlow = ai.defineFlow(
     outputSchema: GenerateSpeechOutputSchema,
   },
   async ({text}) => {
-    const {media, augmented} = await ai.generate({
+    const {media} = await ai.generate({
       model: 'googleai/gemini-2.5-pro-preview-tts',
       config: {
-        responseModalities: ['AUDIO', 'TIMED_TEXT'],
+        responseModalities: ['AUDIO'],
         speechConfig: {
-          enableTimedTextResponse: true,
           voiceConfig: {
             prebuiltVoiceConfig: {voiceName: 'Algenib'},
           },
@@ -90,13 +89,8 @@ const generateSpeechFlow = ai.defineFlow(
       'base64'
     );
     const audioDataUri = 'data:audio/wav;base64,' + (await toWav(audioBuffer));
-
-    const timings = augmented?.timing?.words.map(w => ({
-        word: w.word,
-        startTime: w.startTime,
-        endTime: w.endTime,
-    })) || [];
     
-    return {audioDataUri, timings};
+    // Return empty timings array as the current model doesn't support it.
+    return {audioDataUri, timings: []};
   }
 );

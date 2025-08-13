@@ -14,7 +14,6 @@ export default function Home() {
   const [isLoading, setIsLoading] = useState(false);
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
   const [currentSymbol, setCurrentSymbol] = useState<string | null>(null);
-  const [wordTimings, setWordTimings] = useState<GenerateSpeechOutput['timings']>([]);
   const { toast } = useToast();
   const audioRef = useRef<HTMLAudioElement>(null);
   const [isAnimationComplete, setIsAnimationComplete] = useState(true);
@@ -23,7 +22,6 @@ export default function Home() {
     setIsLoading(true);
     setCurrentSymbol(null);
     setAudioUrl(null);
-    setWordTimings([]);
     setIsAnimationComplete(false);
 
     try {
@@ -43,7 +41,6 @@ export default function Home() {
       const symbolName = symbolResult.symbolDescription.toLowerCase().split(' ')[0].replace(/[^a-z]/gi, '');
       setCurrentSymbol(symbolName);
       setAudioUrl(speechResult.audioDataUri);
-      setWordTimings(speechResult.timings);
 
     } catch (error) {
       console.error("AI Error:", error);
@@ -72,7 +69,6 @@ export default function Home() {
           symbol={currentSymbol}
           onAnimationComplete={handleAnimationComplete}
           audioRef={audioRef}
-          wordTimings={wordTimings}
         />
       </div>
       

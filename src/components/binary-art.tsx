@@ -3,14 +3,12 @@
 import React, { useRef, useEffect, useCallback, memo } from 'react';
 import { cn } from '@/lib/utils';
 import { symbolShapes } from './binary-art-shapes';
-import type { GenerateSpeechOutput } from '@/ai/flows/generate-speech';
 
 type BinaryArtProps = {
   className?: string;
   symbol?: string | null;
   onAnimationComplete: () => void;
   audioRef: React.RefObject<HTMLAudioElement>;
-  wordTimings: GenerateSpeechOutput['timings'];
 };
 
 const RAIN_COUNT = 150;
@@ -32,7 +30,7 @@ interface Particle {
   pulse: number;
 }
 
-const BinaryArt: React.FC<BinaryArtProps> = ({ className, symbol, onAnimationComplete, audioRef, wordTimings }) => {
+const BinaryArt: React.FC<BinaryArtProps> = ({ className, symbol, onAnimationComplete, audioRef }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const particlesRef = useRef<Particle[]>([]);
   const animationFrameIdRef = useRef<number>();
@@ -142,8 +140,9 @@ const BinaryArt: React.FC<BinaryArtProps> = ({ className, symbol, onAnimationCom
         }, 150);
     }
     
+    const bobAmount = agentState.talking ? Math.sin(Date.now() / 100) * 2 : Math.sin(agentState.idlePhase) * 5;
+
     if (animationStateRef.current === 'agent') {
-        const bob = agentState.talking ? 0 : Math.sin(agentState.idlePhase) * 5;
         const agentPoints = getShapePoints(symbolShapes.agent, canvas.width, canvas.height);
         
         let agentPointIndex = 0;
@@ -151,7 +150,7 @@ const BinaryArt: React.FC<BinaryArtProps> = ({ className, symbol, onAnimationCom
             if (i < agentPoints.length) { // Agent particle
                 const target = agentPoints[agentPointIndex % agentPoints.length];
                 p.targetX = target.x;
-                p.targetY = target.y + bob;
+                p.targetY = target.y + bobAmount;
                 agentPointIndex++;
             } else { // Rain particle
                 p.y += p.vy;
@@ -197,7 +196,6 @@ const BinaryArt: React.FC<BinaryArtProps> = ({ className, symbol, onAnimationCom
       const elapsed = Date.now() - startTime;
       const t = Math.min(1, elapsed / duration);
       
-      // Manually animate arm within agent shape
       const agentPoints = getShapePoints(symbolShapes.agent, canvasRef.current!.width, canvasRef.current!.height);
       const armPoints = getShapePoints(symbolShapes.wave, canvasRef.current!.width, canvasRef.current!.height);
 
@@ -316,46 +314,24 @@ const BinaryArt: React.FC<BinaryArtProps> = ({ className, symbol, onAnimationCom
   
   useEffect(() => {
     const audio = audioRef.current;
-    if (!audio || !wordTimings.length) return;
+    if (!audio) return;
 
-    let currentWordIndex = -1;
-    const agentParticles = particlesRef.current.filter(p => p.alpha > 0.5);
-
-    const onTimeUpdate = () => {
-      const currentTime = audio.currentTime;
-      const wordIndex = wordTimings.findIndex(
-        (w) => currentTime >= w.startTime && currentTime <= w.endTime
-      );
-      
-      if (wordIndex !== -1 && wordIndex !== currentWordIndex) {
-        currentWordIndex = wordIndex;
-        // Pulse a random subset of agent particles
-        const particlesToPulse = Math.floor(agentParticles.length * 0.2);
-        for(let i=0; i < particlesToPulse; i++){
-          const pIndex = Math.floor(Math.random() * agentParticles.length);
-          agentParticles[pIndex].pulse = 1;
-        }
-      }
-    };
-    
     const onPlay = () => { agentStateRef.current.talking = true; };
     const onEnded = () => { agentStateRef.current.talking = false; };
 
-    audio.addEventListener('timeupdate', onTimeUpdate);
     audio.addEventListener('play', onPlay);
     audio.addEventListener('playing', onPlay);
     audio.addEventListener('ended', onEnded);
     audio.addEventListener('pause', onEnded);
 
     return () => {
-      audio.removeEventListener('timeupdate', onTimeUpdate);
       audio.removeEventListener('play', onPlay);
       audio.removeEventListener('playing', onPlay);
       audio.removeEventListener('ended', onEnded);
       audio.removeEventListener('pause', onEnded);
     };
 
-  }, [audioRef, wordTimings]);
+  }, [audioRef]);
 
 
   return <canvas ref={canvasRef} className={cn('w-full h-full absolute top-0 left-0 -z-10', className)} />;
