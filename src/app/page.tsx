@@ -8,30 +8,42 @@ import { useToast } from '@/hooks/use-toast';
 
 import { QueryForm } from '@/components/query-form';
 import BinaryArt from '@/components/binary-art';
+import { Card, CardContent } from '@/components/ui/card';
 
 export default function Home() {
   const [isLoading, setIsLoading] = useState(false);
-  const [textResponse, setTextResponse] = useState("Hello! I'm the Binary Agent, your creative partner in exploring ideas. Ask me anything, and I'll not only tell you about it but show you what it looks like in the language of machines. What concept shall we visualize today?");
+  const [textResponse, setTextResponse] = useState("Hello! I'm the Binary Agent. Ask me anything, and I'll not only tell you about it but show you what it looks like in the language of machines. What concept shall we visualize today?");
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
   const [currentSymbol, setCurrentSymbol] = useState<string | null>(null);
   const { toast } = useToast();
   const audioRef = useRef<HTMLAudioElement>(null);
+  const [isAnimationComplete, setIsAnimationComplete] = useState(true);
 
   const handleQuerySubmit = useCallback(async (query: string) => {
     setIsLoading(true);
     setTextResponse('');
     setCurrentSymbol(null);
     setAudioUrl(null);
+    setIsAnimationComplete(false);
 
     try {
-      const textResult = await generateTextResponse({ query });
-      setTextResponse(textResult.response);
+      // For "hello", just wave.
+      if (query.toLowerCase().trim() === 'hello') {
+        setTextResponse("👋 Hello there!");
+        setCurrentSymbol('wave'); // Special symbol to trigger wave
+        setIsLoading(false);
+        return;
+      }
 
-      const [symbolResult, speechResult] = await Promise.all([
-        generateSymbol({ query }),
-        generateSpeech({ text: textResult.response }),
-      ]);
+      const textResultPromise = generateTextResponse({ query });
+      const symbolResultPromise = generateSymbol({ query });
       
+      const [textResult, symbolResult] = await Promise.all([textResultPromise, symbolResultPromise]);
+      
+      setTextResponse(textResult.response);
+      
+      const speechResult = await generateSpeech({ text: textResult.response });
+
       const symbolName = symbolResult.symbolDescription.toLowerCase().split(' ')[0].replace(/[^a-z]/gi, '');
       setCurrentSymbol(symbolName);
       setAudioUrl(speechResult.audioDataUri);
@@ -46,11 +58,13 @@ export default function Home() {
         variant: "destructive"
       });
       setIsLoading(false);
+      setIsAnimationComplete(true);
     }
   }, [toast]);
   
   const handleAnimationComplete = useCallback(() => {
     setIsLoading(false);
+    setIsAnimationComplete(true);
     if (audioRef.current) {
       audioRef.current.play().catch(e => console.error("Audio play failed", e));
     }
@@ -62,12 +76,22 @@ export default function Home() {
         <BinaryArt
           symbol={currentSymbol}
           onAnimationComplete={handleAnimationComplete}
+          textResponse={textResponse}
         />
       </div>
       
-      <div className="relative z-10 flex flex-col items-center justify-end h-full w-full max-w-4xl space-y-8">
+      <div className="relative z-10 flex flex-col items-center justify-end h-full w-full max-w-4xl space-y-4">
         <div className="flex-grow flex items-center justify-center">
-            {/* The text card is removed, response is now audio */}
+            {textResponse && !isLoading && isAnimationComplete && (
+                 <Card className="bg-black/50 backdrop-blur-sm border-white/20 max-w-2xl">
+                    <CardContent className="p-4 text-center text-base">
+                        <p>{textResponse}</p>
+                    </CardContent>
+                 </Card>
+            )}
+            {isLoading && (
+                <p>Thinking...</p>
+            )}
         </div>
         
         {audioUrl && (

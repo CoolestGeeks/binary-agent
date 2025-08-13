@@ -29,11 +29,11 @@ const symbolPrompt = ai.definePrompt({
   name: 'symbolPrompt',
   input: {schema: GenerateSymbolInputSchema},
   output: {schema: GenerateSymbolOutputSchema},
-  prompt: `You are a symbol generation expert.  Given a user query, you will return a single word that represents a symbol for that query.
+  prompt: `You are a symbol generation expert. Return only one lowercase word naming a simple 2D icon representing the core concept. Valid options: lightbulb, cloud, wifi, globe, lock, brain, chip. If no simple icon fits, return 'none'. Output exactly one word.
 
 User Query: {{{query}}}
 
-Symbol:`, // Just generate a single word, no explanation.
+Symbol:`,
 });
 
 const generateSymbolFlow = ai.defineFlow(
@@ -44,6 +44,18 @@ const generateSymbolFlow = ai.defineFlow(
   },
   async input => {
     const {output} = await symbolPrompt(input);
-    return output!;
+    let symbol = (output!.symbolDescription || '').toLowerCase().match(/(lightbulb|cloud|wifi|globe|lock|brain|chip|idea|connect)/);
+    
+    const symbolMap: Record<string, string> = {
+        lightbulb: 'idea',
+        wifi: 'connect'
+    };
+
+    let finalSymbol = symbol ? symbol[1] : 'none';
+    if(finalSymbol in symbolMap) {
+        finalSymbol = symbolMap[finalSymbol];
+    }
+
+    return { symbolDescription: finalSymbol };
   }
 );
