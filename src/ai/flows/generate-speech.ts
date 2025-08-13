@@ -74,7 +74,7 @@ const generateSpeechFlow = ai.defineFlow(
       config: {
         responseModalities: ['AUDIO', 'TIMED_TEXT'],
         speechConfig: {
-          enable_timed_text_response: true,
+          enableTimedTextResponse: true,
           voiceConfig: {
             prebuiltVoiceConfig: {voiceName: 'Algenib'},
           },
